@@ -16,7 +16,8 @@
 //     {"cmd":"clear"}            lève l'arrêt d'urgence
 //  rover -> navigateur (télémétrie périodique) :
 //     {"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,
-//      "pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F.."}
+//      "pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..",
+//      "rpmL":tr/min,"rpmR":tr/min}
 // =============================================================================
 #include <Arduino.h>
 #include <WiFi.h>
@@ -31,12 +32,14 @@
 #include "motors.h"
 #include "sensors.h"
 #include "imu.h"
+#include "encoders.h"
 
 // ----------------------------------------------------------------------------
 // État global
 // ----------------------------------------------------------------------------
 Motors          motors;
 Imu             imu;
+Encoders        encoders;
 AsyncWebServer  server(80);
 AsyncWebSocket  ws("/ws");
 httpd_handle_t  streamHttpd = nullptr;
@@ -210,6 +213,8 @@ static void broadcastTelemetry() {
   doc["tilt"]  = st.imuData.tiltWarn;
   doc["speed"] = motors.lastSpeed();
   doc["dir"]   = String(motors.lastDir());
+  doc["rpmL"]  = encoders.rpmLeft();
+  doc["rpmR"]  = encoders.rpmRight();
   char buf[256]; size_t n = serializeJson(doc, buf);
   ws.textAll(buf, n);
 }
@@ -230,6 +235,7 @@ void setup() {
 
   motors.begin();
   Sensors::begin();
+  encoders.begin();
   st.imuData.present = imu.begin();
   Serial.printf("[imu] %s\n", st.imuData.present ? "présent" : "absent/désactivé");
 
@@ -265,6 +271,7 @@ void loop() {
     st.vbat    = Sensors::batteryVolts();
     st.batPct  = Sensors::batteryPercent();
     st.imuData = imu.read();
+    encoders.update();
   }
 
   // 2) Failsafe : perte de liaison -> arrêt (hors mode auto)

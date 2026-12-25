@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>rover-4wd — dossier technique</title>
+<style>
+ @page{size:A4;margin:16mm 15mm}
+ *{box-sizing:border-box}
+ body{font-family:"Segoe UI",Helvetica,Arial,sans-serif;color:#1d2b2b;font-size:12px;line-height:1.5}
+ h1{font-size:24px;color:#0f6b6b;margin:0 0 2px}
+ .sub{color:#5a7070;font-size:12px;margin-bottom:18px}
+ h2{font-size:15px;color:#0f6b6b;border-bottom:2px solid #0f6b6b;padding-bottom:3px;margin:20px 0 8px}
+ h3{font-size:13px;color:#13504f;margin:12px 0 4px}
+ code{background:#eef3f3;padding:1px 4px;border-radius:3px;font-family:Consolas,monospace;font-size:11px}
+ table{border-collapse:collapse;width:100%;margin:6px 0;font-size:10.5px}
+ th,td{border:1px solid #cfdddd;padding:4px 6px;text-align:left;vertical-align:top}
+ th{background:#0f6b6b;color:#fff;font-weight:600}
+ ul{margin:4px 0 4px 18px;padding:0} li{margin:2px 0}
+ .pill{display:inline-block;background:#e7f3f2;border:1px solid #bcdedb;border-radius:12px;padding:1px 9px;font-size:11px;margin:2px 4px 2px 0}
+ .foot{margin-top:18px;border-top:1px solid #cfdddd;padding-top:6px;color:#7a8e8e;font-size:9.5px}
+ .pb{page-break-before:always}
+</style></head><body>
+
+<h1>rover-4wd — Dossier technique</h1>
+<div class="sub">Rover 4×4 piloté par web, vidéo en direct et évitement d'obstacles · ESP32-S3 · 25/12/2026</div>
+
+<h2>1. Présentation</h2>
+<p>Petit rover à 4 roues motrices capable de se déplacer dans toutes les directions,
+de transmettre la vidéo de sa caméra en direct et d'éviter les obstacles via un
+capteur à ultrasons. Pilotage depuis une interface web (téléphone ou ordinateur),
+avec deux modes de fonctionnement.</p>
+<p>
+<span class="pill">ESP32-S3 + caméra</span>
+<span class="pill">PlatformIO / Arduino</span>
+<span class="pill">WiFi + WebSocket</span>
+<span class="pill">Flux MJPEG</span>
+<span class="pill">Dépôt : github.com/lachose-jB/rover-4wd</span>
+</p>
+
+<h2>2. Fonctionnalités & modes</h2>
+<ul>
+<li><b>Mode manuel</b> : croix directionnelle (avant, arrière, gauche, droite, rotation 360°), réglage de vitesse, arrêt anti-collision si obstacle trop proche.</li>
+<li><b>Mode automatique</b> : avance seul, détecte un obstacle, s'arrête, recule, tourne, repart.</li>
+<li><b>Vidéo en direct</b> depuis la caméra, dans l'interface.</li>
+<li><b>Interface web</b> : vidéo, boutons de direction, curseur de vitesse, bascule Auto/Manuel, arrêt d'urgence, distance, batterie, inclinaison, vitesse (tr/min encodeurs).</li>
+<li><b>Signalisation</b> : LED mode actif, LED alerte obstacle, buzzer.</li>
+</ul>
+
+<h2>3. Matériel (BOM)</h2>
+<table>
+<tr><th>Composant</th><th>Rôle</th></tr>
+<tr><td>Carte ESP32-S3 + caméra OV2640 (Freenove ESP32-S3-WROOM CAM)</td><td>Cerveau : WiFi, vidéo, logique, GPIO</td></tr>
+<tr><td>Châssis 4WD (4 moteurs TT + disques codeurs, 4 roues)</td><td>Base mobile</td></tr>
+<tr><td>Module L298N (double pont en H)</td><td>Commande des 4 moteurs (2 côtés)</td></tr>
+<tr><td>Capteur à ultrasons US-016</td><td>Distance / évitement d'obstacles</td></tr>
+<tr><td>IMU Grove 6 axes (LSM6DS3)</td><td>Inclinaison, détection de retournement</td></tr>
+<tr><td>2× accu 18650 (~7,4 V) + porte-piles</td><td>Alimentation</td></tr>
+<tr><td>Modules encodeurs (opto/Hall), LED + résistances, buzzer, résistances pont diviseur</td><td>Vitesse, signalisation, mesure batterie</td></tr>
+</table>
+
+<h2>4. Architecture logicielle</h2>
+<table>
+<tr><th>Fichier</th><th>Rôle</th></tr>
+<tr><td><code>platformio.ini</code></td><td>Projet ESP32-S3, PSRAM octale, LittleFS, dépendances</td></tr>
+<tr><td><code>src/config.h</code></td><td>Brochage + réglages (point central à adapter)</td></tr>
+<tr><td><code>src/camera_pins.h</code></td><td>Brochage caméra OV2640</td></tr>
+<tr><td><code>src/motors.h</code></td><td>Moteurs L298N en PWM (classe <code>Motors</code>)</td></tr>
+<tr><td><code>src/sensors.h</code></td><td>US-016 (médiane) + mesure batterie</td></tr>
+<tr><td><code>src/imu.h</code></td><td>IMU LSM6DS3 (option <code>USE_IMU</code>)</td></tr>
+<tr><td><code>src/encoders.h</code></td><td>Encodeurs par interruption (vitesse tr/min)</td></tr>
+<tr><td><code>src/main.cpp</code></td><td>Orchestration : caméra, WiFi, web/WebSocket, états, sécurité</td></tr>
+<tr><td><code>data/index.html</code></td><td>Interface web (servie depuis LittleFS)</td></tr>
+</table>
+<p>Deux serveurs : <b>port 80</b> (interface + WebSocket <code>/ws</code>) et <b>port 81</b> (flux MJPEG <code>/stream</code>).</p>
+
+<div class="pb"></div>
+<h2>5. Brochage (à vérifier sur la carte réelle)</h2>
+<p>Contraintes ESP32-S3 : caméra = GPIO 4–18 ; PSRAM octale = GPIO 35–37 ; USB = 19/20 ; strapping = 0/3/45/46.</p>
+<table>
+<tr><th>Bloc</th><th>Broches</th></tr>
+<tr><td>L298N gauche</td><td>ENA=42, IN1=41, IN2=40</td></tr>
+<tr><td>L298N droite</td><td>ENB=39, IN3=38, IN4=2</td></tr>
+<tr><td>US-016</td><td>TRIG=1, ECHO=14 (pont diviseur si 5 V)</td></tr>
+<tr><td>IMU I2C</td><td>SDA=21, SCL=47 (adr. 0x6A)</td></tr>
+<tr><td>Batterie (ADC)</td><td>GPIO3 via pont R1=20k/R2=10k (rapport 3,0)</td></tr>
+<tr><td>Encodeurs</td><td>gauche=44, droite=43 (UART0 ; log via USB-CDC)</td></tr>
+<tr><td>LED mode / obstacle</td><td>45 / 46 (+220 Ω → GND)</td></tr>
+<tr><td>Buzzer</td><td>48</td></tr>
+</table>
+<p>Schéma complet : <code>hardware/cablage.svg</code>. Masse (GND) commune à tous les modules ; alimentation moteurs séparée de la logique.</p>
+
+<h2>6. Protocole WebSocket</h2>
+<h3>Navigateur → rover</h3>
+<table>
+<tr><th>Message</th><th>Effet</th></tr>
+<tr><td><code>{"cmd":"drive","dir":"F|B|L|R|S","speed":0..255}</code></td><td>Pilotage</td></tr>
+<tr><td><code>{"cmd":"mode","auto":true|false}</code></td><td>Bascule manuel/auto</td></tr>
+<tr><td><code>{"cmd":"estop"}</code> / <code>{"cmd":"clear"}</code></td><td>Arrêt d'urgence / déverrouillage</td></tr>
+</table>
+<h3>Rover → navigateur (télémétrie périodique)</h3>
+<p><code>{"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,"pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..","rpmL":tr/min,"rpmR":tr/min}</code></p>
+
+<h2>7. Sécurité</h2>
+<ul>
+<li><b>Arrêt d'urgence</b> : bouton interface (verrouille les moteurs) + interrupteur physique sur la batterie.</li>
+<li><b>Failsafe</b> : sans commande reçue depuis 500 ms, les moteurs s'arrêtent (perte WiFi).</li>
+<li><b>Anti-collision</b> : marche avant bloquée sous le seuil d'obstacle (mode manuel), ralentissement à l'approche.</li>
+<li><b>Inclinaison</b> : coupure des moteurs au-delà du seuil de retournement (IMU).</li>
+<li><b>Batterie</b> : alerte (buzzer) sous 10 %.</li>
+</ul>
+
+<h2>8. Compilation & flash</h2>
+<p>Dans <code>firmware/</code> :</p>
+<table>
+<tr><th>Commande</th><th>Action</th></tr>
+<tr><td><code>pio run</code></td><td>Compiler</td></tr>
+<tr><td><code>pio run -t upload</code></td><td>Flasher le firmware</td></tr>
+<tr><td><code>pio run -t uploadfs</code></td><td>Téléverser l'interface web (LittleFS)</td></tr>
+<tr><td><code>pio device monitor</code></td><td>IP + logs (USB-CDC, 115200)</td></tr>
+</table>
+<p>Au démarrage : connexion WiFi (sinon point d'accès <code>rover-4wd</code>/<code>rover1234</code>), puis
+ouvrir <code>http://&lt;ip&gt;/</code>.</p>
+
+<h2>9. Feuille de route</h2>
+<ul>
+<li>Vérifier le brochage et calibrer (<code>BAT_DIVIDER</code>, <code>ENC_PULSES_PER_REV</code>).</li>
+<li>Activer et tester l'IMU (<code>USE_IMU=1</code>).</li>
+<li>Régulation de vitesse en boucle fermée (PID) à partir des encodeurs.</li>
+<li>Schéma EDA (Fritzing/KiCad) et premiers essais terrain.</li>
+</ul>
+
+<div class="foot">rover-4wd — dossier technique généré le 25/12/2026. Détail des étapes : docs/journal-dev.md. Dépôt : github.com/lachose-jB/rover-4wd.</div>
+</body></html>

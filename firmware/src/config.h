@@ -77,7 +77,18 @@
 #define PIN_BUZZER        48    // bip obstacle / batterie faible (0 = désactivé)
 
 // ---------------------------------------------------------------------------
-// 7) Sécurité / failsafe
+// 7) Encodeurs (disques codeurs des moteurs TT) — 1 voie par côté
+//    Sortie du module opto/Hall = impulsions. On compte par interruption.
+//    ⚠ GPIO43/44 = UART0 : libres UNIQUEMENT si le log passe par l'USB-CDC
+//      (flag ARDUINO_USB_CDC_ON_BOOT=1, déjà dans platformio.ini).
+//    1 voie = vitesse (pas le sens) ; le sens est connu via la commande moteur.
+// ---------------------------------------------------------------------------
+#define PIN_ENC_LEFT     44
+#define PIN_ENC_RIGHT    43
+#define ENC_PULSES_PER_REV  20   // fentes du disque codeur (à ajuster)
+
+// ---------------------------------------------------------------------------
+// 8) Sécurité / failsafe
 // ---------------------------------------------------------------------------
 #define FAILSAFE_MS        500  // sans commande reçue -> arrêt moteurs
 #define TELEMETRY_MS       200  // période d'envoi de la télémétrie (ms)

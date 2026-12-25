@@ -69,11 +69,29 @@
 - **Correction** : `BAT_DIVIDER` passé de 2.0 à **3.0** (R1=20k/R2=10k) — avec
   2.0 (R1=R2), l'ADC aurait vu 4,2 V à pleine charge, au-dessus des 3,3 V max.
 
+## Étape 7 — Encodeurs des moteurs TT
+- `src/encoders.h` : comptage des impulsions par **interruption** (1 voie par
+  côté), estimation de la vitesse (impulsions/s et tr/min) dans `update()`.
+- Broches : **GPIO44 (gauche) / GPIO43 (droite)** = UART0, libérées en passant
+  le log sur **USB-CDC** (`-DARDUINO_USB_CDC_ON_BOOT=1` ajouté à `platformio.ini`),
+  car tous les autres GPIO étaient déjà pris par la caméra/PSRAM.
+- Intégration `main.cpp` : `encoders.begin()`, `encoders.update()` périodique,
+  champs **`rpmL`/`rpmR`** dans la télémétrie.
+- Interface : tuile « Vitesse » = tr/min gauche/droite mesurés.
+- Schéma : voie encodeur ajoutée (orange) dans `hardware/cablage.svg`, section
+  dédiée dans `hardware/README.md` (câblage + `ENC_PULSES_PER_REV`).
+- Régulation PID (boucle fermée) laissée en prochaine étape documentée.
+
+## Étape 8 — Dossier technique PDF
+- `docs/dossier-technique-rover-4wd.pdf` : document de synthèse du projet
+  (présentation, fonctionnalités, matériel, architecture, brochage, protocole,
+  sécurité, build/flash), généré depuis `docs/dossier-technique.html`.
+
 ## Reste à faire (prochaines étapes)
 - [ ] Confirmer/ajuster le brochage périphérique sur la carte réelle.
 - [ ] Niveaux logiques US-016 ECHO (pont diviseur si 5 V) et alimentation
       moteurs séparée de la logique.
 - [ ] Activer et tester l'IMU (`USE_IMU=1`).
-- [ ] Calibrer `BAT_DIVIDER`, `BAT_LOW_V`, `BAT_FULL_V` avec un multimètre.
-- [ ] Encodeurs des moteurs TT (non encore exploités) : régulation de vitesse.
+- [ ] Calibrer `BAT_DIVIDER`, `BAT_LOW_V`, `BAT_FULL_V` et `ENC_PULSES_PER_REV`.
+- [ ] Régulation de vitesse en boucle fermée (PID) à partir des encodeurs.
 - [ ] Premier essai : `pio run -t upload` puis `pio run -t uploadfs`.

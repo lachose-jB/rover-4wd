@@ -133,7 +133,7 @@ es.onclick=()=>{
 function telemetry(d){
   document.getElementById('t_dist').textContent = d.dist>0? d.dist+" cm" : "—";
   document.getElementById('t_bat').textContent  = d.bat+"% ("+d.vbat+"V)";
-  document.getElementById('t_spd').textContent  = d.speed+" "+d.dir;
+  document.getElementById('t_spd').textContent  = d.dir+" · "+(d.rpmL??0)+"/"+(d.rpmR??0)+" tr/min";
   const tilt=document.getElementById('t_tilt');
   tilt.textContent = d.tilt? "⚠ "+d.roll+"°" : (d.pitch+"/"+d.roll+"°");
   const m=document.getElementById('mode');

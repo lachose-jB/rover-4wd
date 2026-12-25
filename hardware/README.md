@@ -79,6 +79,32 @@ Puis dans `config.h` : `#define BAT_DIVIDER 3.0f`.
 > ⚠️ GPIO45/46 sont des broches de **strapping** : au pire, déplacer les LED vers
 > d'autres GPIO libres et mettre à jour `config.h`.
 
+## 7. Encodeurs des moteurs TT
+Chaque disque codeur passe devant un **module opto-coupleur** (ou capteur Hall)
+qui sort une impulsion par fente. On lit **une voie par côté** (vitesse ; le sens
+est connu via la commande moteur).
+
+| Module encodeur | ESP32-S3 | Remarque |
+|---|---|---|
+| VCC | **3V3** | (5 V possible si la voie reste ≤ 3,3 V) |
+| GND | GND | |
+| voie gauche (OUT) | GPIO44 | ex-U0RXD |
+| voie droite (OUT) | GPIO43 | ex-U0TXD |
+
+> ⚠️ GPIO43/44 = **UART0**. Ils ne sont libres que parce que le log passe par
+> l'**USB-CDC** (`-DARDUINO_USB_CDC_ON_BOOT=1` dans `platformio.ini`). Si tu
+> repasses le log sur l'UART série, déplace les encodeurs sur d'autres GPIO.
+>
+> `ENC_PULSES_PER_REV` (dans `config.h`) = nombre de fentes du disque : à
+> ajuster pour que les tr/min affichés soient justes.
+
+Les tr/min gauche/droite remontent dans la **télémétrie** (`rpmL`/`rpmR`) et
+s'affichent dans l'interface (tuile « Vitesse »).
+
+**Régulation de vitesse (PID) — prochaine étape** : comparer `rpmL`/`rpmR` à une
+consigne et corriger le PWM de chaque côté (roule droit, vitesse stable en côte).
+Ébauche à ajouter dans une classe `SpeedControl` côté firmware.
+
 ## À venir
 - Schéma de câblage détaillé par un outil EDA (Fritzing/KiCad) si besoin.
-- Brochage des **encodeurs** des moteurs TT (régulation de vitesse).
+- Régulation de vitesse en boucle fermée (PID) à partir des encodeurs.
