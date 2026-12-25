@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>rover-4wd</title>
+<style>
+  :root{--bg:#0e1516;--card:#15201f;--ac:#17b6a6;--dang:#e0463e;--txt:#e7f0ef}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#0a1010}
+  header b{color:var(--ac)}
+  #net{font-size:12px;color:#8aa}
+  .wrap{max-width:720px;margin:0 auto;padding:10px}
+  .video{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+  .video img{width:100%;height:100%;object-fit:contain;display:block}
+  .tele{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+  .tele div{background:var(--card);border-radius:8px;padding:8px;text-align:center}
+  .tele span{display:block;font-size:11px;color:#8aa} .tele b{font-size:16px}
+  .controls{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:8px}
+  .pad button{font-size:24px;border:0;border-radius:12px;background:var(--card);color:var(--txt)}
+  .pad button:active{background:var(--ac);color:#021}
+  .pad .f{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .s{grid-column:2;grid-row:2}
+  .pad .r{grid-column:3;grid-row:2}.pad .b{grid-column:2;grid-row:3}
+  .right{flex:1;min-width:200px}
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0}
+  input[type=range]{flex:1;accent-color:var(--ac)}
+  .toggle{display:flex;gap:0;border-radius:10px;overflow:hidden;border:1px solid #2a3a39}
+  .toggle button{flex:1;padding:12px;border:0;background:var(--card);color:var(--txt);font-weight:600}
+  .toggle button.on{background:var(--ac);color:#021}
+  .estop{width:100%;padding:16px;border:0;border-radius:12px;background:var(--dang);color:#fff;font-size:18px;font-weight:800}
+  .estop.armed{background:#5a1511;outline:3px solid var(--dang)}
+  .badge{padding:2px 8px;border-radius:20px;font-size:12px;font-weight:700}
+  .ok{background:#123}.warn{background:#5a3b10;color:#ffd27d}.bad{background:#5a1511;color:#ffb4ae}
+</style>
+</head>
+<body>
+<header>
+  <div><b>rover-4wd</b> <span id="mode" class="badge ok">MANUEL</span></div>
+  <div id="net">WS…</div>
+</header>
+
+<div class="wrap">
+  <div class="video"><img id="cam" alt="flux vidéo"></div>
+
+  <div class="tele">
+    <div><span>Distance</span><b id="t_dist">–</b></div>
+    <div><span>Batterie</span><b id="t_bat">–</b></div>
+    <div><span>Inclin.</span><b id="t_tilt">–</b></div>
+    <div><span>Vitesse</span><b id="t_spd">–</b></div>
+  </div>
+
+  <div class="controls">
+    <div class="pad">
+      <button class="f" data-dir="F">▲</button>
+      <button class="l" data-dir="L">◀</button>
+      <button class="s" data-dir="S">■</button>
+      <button class="r" data-dir="R">▶</button>
+      <button class="b" data-dir="B">▼</button>
+    </div>
+    <div class="right">
+      <div class="row"><span>Vitesse</span>
+        <input type="range" id="speed" min="60" max="255" value="160">
+        <b id="speedv">160</b>
+      </div>
+      <div class="toggle" id="modeToggle">
+        <button data-auto="0" class="on">Manuel</button>
+        <button data-auto="1">Auto</button>
+      </div>
+      <div class="row">
+        <button class="estop" id="estop">ARRÊT D'URGENCE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- Connexion WebSocket + flux vidéo ------------------------------------
+const host = location.hostname || "192.168.1.50";
+document.getElementById('cam').src = `http://${host}:81/stream`;
+
+let ws, estopArmed = false;
+function connect(){
+  ws = new WebSocket(`ws://${host}/ws`);
+  ws.onopen   = () => net("connecté","#5ad");
+  ws.onclose  = () => { net("déconnecté — reconnexion…","#e88"); setTimeout(connect,1000); };
+  ws.onmessage= e => telemetry(JSON.parse(e.data));
+}
+function net(t,c){ const n=document.getElementById('net'); n.textContent="WS "+t; n.style.color=c; }
+function send(o){ if(ws && ws.readyState===1) ws.send(JSON.stringify(o)); }
+connect();
+
+// --- Pilotage : maintien appuyé = roule, relâché = stop -------------------
+let speed = 160;
+const spEl=document.getElementById('speed'), spV=document.getElementById('speedv');
+spEl.oninput = () => { speed=+spEl.value; spV.textContent=speed; };
+
+function drive(dir){ send({cmd:"drive",dir,speed}); }
+function stop(){ send({cmd:"drive",dir:"S",speed}); }
+
+document.querySelectorAll('.pad button').forEach(b=>{
+  const dir=b.dataset.dir;
+  const go = e=>{ e.preventDefault(); dir==="S"?stop():drive(dir); };
+  b.addEventListener('pointerdown',go);
+  b.addEventListener('pointerup',  e=>{ e.preventDefault(); stop(); });
+  b.addEventListener('pointerleave',()=>stop());
+});
+// Clavier (flèches) pour les tests au PC
+const K={ArrowUp:"F",ArrowDown:"B",ArrowLeft:"L",ArrowRight:"R"};
+addEventListener('keydown',e=>{ if(K[e.key]){e.preventDefault();drive(K[e.key]);} });
+addEventListener('keyup',  e=>{ if(K[e.key]){e.preventDefault();stop();} });
+
+// --- Mode manuel/auto -----------------------------------------------------
+document.querySelectorAll('#modeToggle button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('#modeToggle button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    send({cmd:"mode",auto:b.dataset.auto==="1"});
+  };
+});
+
+// --- Arrêt d'urgence (bascule) --------------------------------------------
+const es=document.getElementById('estop');
+es.onclick=()=>{
+  estopArmed=!estopArmed;
+  send({cmd: estopArmed?"estop":"clear"});
+  es.classList.toggle('armed',estopArmed);
+  es.textContent=estopArmed?"DÉVERROUILLER":"ARRÊT D'URGENCE";
+};
+
+// --- Télémétrie reçue -----------------------------------------------------
+function telemetry(d){
+  document.getElementById('t_dist').textContent = d.dist>0? d.dist+" cm" : "—";
+  document.getElementById('t_bat').textContent  = d.bat+"% ("+d.vbat+"V)";
+  document.getElementById('t_spd').textContent  = d.speed+" "+d.dir;
+  const tilt=document.getElementById('t_tilt');
+  tilt.textContent = d.tilt? "⚠ "+d.roll+"°" : (d.pitch+"/"+d.roll+"°");
+  const m=document.getElementById('mode');
+  m.textContent = d.mode==="A"?"AUTO":"MANUEL";
+  m.className = "badge "+(d.estop?"bad":(d.mode==="A"?"warn":"ok"));
+  if(d.estop){ m.textContent="ARRÊT"; }
+}
+</script>
+</body>
+</html>

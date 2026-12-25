@@ -1,0 +1,69 @@
+# Journal de développement — rover-4wd
+
+> Chaque étape du projet est consignée ici, dans l'ordre, avec les choix faits
+> et ce qui reste à vérifier.
+
+## Étape 0 — Cadrage (25/12/2026)
+- Reprise du brief (`docs/cahier-des-charges.md`) : rover 4WD, pilotage web,
+  vidéo en direct, évitement d'obstacles, modes manuel/auto, sécurité (arrêt
+  d'urgence, failsafe, batterie, IMU).
+- Matériel listé dans `docs/materiel.md` (châssis 4WD, L298N, US-016, IMU Grove
+  6 axes, 2× 18650).
+- **Décisions** : carte = **ESP32-S3 + caméra** (Freenove ESP32-S3-WROOM CAM,
+  caméra intégrée + beaucoup de GPIO) ; environnement = **PlatformIO + Arduino**.
+
+## Étape 1 — Squelette du projet PlatformIO
+- `firmware/platformio.ini` : environnement `esp32s3-rover`, PSRAM octale (OPI),
+  système de fichiers LittleFS, libs `ESPAsyncWebServer` + `ArduinoJson`
+  (IMU en option, voir plus bas).
+- Arborescence `firmware/src/` (modules) et `firmware/data/` (interface web).
+
+## Étape 2 — Brochage centralisé
+- `src/config.h` : **toutes** les broches et constantes au même endroit, avec
+  avertissements de conflit (caméra = GPIO 4–18, PSRAM octale = 35–37, USB =
+  19/20, strapping = 0/3/45/46).
+- `src/camera_pins.h` : brochage caméra OV2640 de la Freenove ESP32-S3.
+- ⚠️ **À faire par toi** : confirmer chaque broche périphérique sur ta carte
+  réelle avant de câbler, et renseigner `WIFI_SSID` / `WIFI_PASSWORD`.
+
+## Étape 3 — Modules matériels
+- `src/motors.h` : classe `Motors` — L298N câblé en 2 côtés (gauche=canal A,
+  droite=canal B), vitesse en PWM LEDC (20 kHz), directions F/B/L/R + rotation
+  sur place, `stop()`. Seuil `MOTOR_SPEED_MIN` pour vaincre l'inertie des TT.
+- `src/sensors.h` : US-016 en mode écho (médiane de 3 mesures pour filtrer les
+  parasites) + mesure batterie via pont diviseur (`analogReadMilliVolts`,
+  calibré d'usine sur ESP32-S3).
+- `src/imu.h` : IMU LSM6DS3 (inclinaison pitch/roll + alerte retournement).
+  **Sous `#define USE_IMU`** : à 0 par défaut (stub) pour que le projet compile
+  sans la lib ; passer à 1 après avoir installé la lib Seeed LSM6DS3.
+
+## Étape 4 — Firmware principal (`src/main.cpp`)
+- **Caméra** : flux MJPEG servi par `esp_http_server` sur le port 81
+  (`/stream`), schéma éprouvé de l'exemple CameraWebServer.
+- **Réseau** : connexion STA, repli automatique en point d'accès (`rover-4wd`)
+  si le WiFi n'est pas joignable (utile en terrain).
+- **Serveur web + WebSocket** (port 80) : UI servie depuis LittleFS, commandes
+  et télémétrie via `/ws` (protocole JSON documenté en tête de `main.cpp`).
+- **Machine à états** : MANUEL (anti-collision : blocage de la marche avant si
+  obstacle < `OBSTACLE_STOP_CM`, ralentissement avant) / AUTO (avance, recule,
+  tourne devant un obstacle).
+- **Sécurité** : arrêt d'urgence verrouillant, **failsafe** (aucune commande
+  depuis `FAILSAFE_MS` → arrêt), coupure si inclinaison dangereuse (IMU),
+  buzzer sur obstacle ou batterie < 10 %.
+- **Signalisation** : LED mode auto, LED obstacle.
+
+## Étape 5 — Interface web (`data/index.html`)
+- Page autonome (HTML/CSS/JS) : vidéo (`<img>` vers le flux :81), croix
+  directionnelle (maintien appuyé = roule, relâché = stop ; flèches clavier
+  pour tester au PC), curseur de vitesse, bascule Manuel/Auto, bouton
+  d'arrêt d'urgence, bandeau de télémétrie (distance, batterie, inclinaison,
+  vitesse). Reconnexion WebSocket automatique.
+
+## Reste à faire (prochaines étapes)
+- [ ] Confirmer/ajuster le brochage périphérique sur la carte réelle.
+- [ ] Niveaux logiques US-016 ECHO (pont diviseur si 5 V) et alimentation
+      moteurs séparée de la logique.
+- [ ] Activer et tester l'IMU (`USE_IMU=1`).
+- [ ] Calibrer `BAT_DIVIDER`, `BAT_LOW_V`, `BAT_FULL_V` avec un multimètre.
+- [ ] Encodeurs des moteurs TT (non encore exploités) : régulation de vitesse.
+- [ ] Premier essai : `pio run -t upload` puis `pio run -t uploadfs`.

@@ -26,13 +26,20 @@ de fonctionnement (manuel / automatique).
 
 ```
 rover-4wd/
-├── docs/        Cahier des charges, matériel (BOM), architecture
-├── firmware/    Code embarqué (ESP32) — à venir
-├── web/         Interface web de pilotage — à venir
+├── docs/        Cahier des charges, matériel (BOM), architecture, journal de dev
+├── firmware/    Code embarqué ESP32-S3 (PlatformIO/Arduino) + UI dans data/
+├── web/         (réservé à une interface externe future)
 └── hardware/    Câblage, brochage, schémas — à venir
 ```
 
 ## État
 
-Projet au démarrage — voir [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md)
-et [`docs/materiel.md`](docs/materiel.md).
+Squelette fonctionnel en place (carte **ESP32-S3 + caméra**, **PlatformIO/Arduino**) :
+firmware (caméra MJPEG, moteurs L298N, US-016, batterie, IMU en option, failsafe,
+machine à états manuel/auto, WebSocket) et interface web embarquée.
+
+- Pour compiler/flasher : [`firmware/README.md`](firmware/README.md)
+- Suivi des étapes : [`docs/journal-dev.md`](docs/journal-dev.md)
+- Cahier des charges : [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md) · Matériel : [`docs/materiel.md`](docs/materiel.md)
+
+⚠️ Avant câblage : vérifier le brochage dans `firmware/src/config.h` et renseigner le WiFi.

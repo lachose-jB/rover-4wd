@@ -1,0 +1,82 @@
+// =============================================================================
+//  config.h — rover-4wd — configuration centrale (brochage + réglages)
+// =============================================================================
+//  ⚠️  À VÉRIFIER / ADAPTER À TA CARTE AVANT DE CÂBLER.
+//
+//  Contraintes ESP32-S3 (Freenove ESP32-S3-WROOM CAM) :
+//   - La caméra OV2640 occupe les GPIO 4,5,6,7,8,9,10,11,12,13,15,16,17,18.
+//   - La PSRAM octale (OPI) réserve les GPIO 35,36,37  -> NE PAS utiliser.
+//   - GPIO 19,20 = USB (D-/D+) si tu utilises l'USB natif -> éviter.
+//   - GPIO 0,3,45,46 = strapping (état au boot sensible) -> prudence.
+//
+//  Les broches ci-dessous évitent la caméra et la PSRAM, mais DOIVENT être
+//  confirmées sur ta carte réelle (sérigraphie + schéma Freenove).
+// =============================================================================
+#pragma once
+
+// ---------------------------------------------------------------------------
+// 1) Réseau WiFi
+// ---------------------------------------------------------------------------
+#define WIFI_SSID        "Freebox-38EE48"   // <-- ton SSID
+#define WIFI_PASSWORD    "A_REMPLIR"        // <-- ton mot de passe WiFi
+#define WIFI_HOSTNAME    "rover-4wd"
+// Repli en point d'accès si la connexion échoue (utile en terrain) :
+#define AP_FALLBACK_SSID "rover-4wd"
+#define AP_FALLBACK_PASS "rover1234"        // >= 8 caractères
+
+// ---------------------------------------------------------------------------
+// 2) Moteurs — pont en H L298N (4WD câblé en 2 côtés : gauche = A, droite = B)
+//    ENA/ENB = PWM de vitesse ; INx = sens de rotation.
+// ---------------------------------------------------------------------------
+#define PIN_MOT_ENA   42   // PWM côté gauche
+#define PIN_MOT_IN1   41
+#define PIN_MOT_IN2   40
+#define PIN_MOT_ENB   39   // PWM côté droit
+#define PIN_MOT_IN3   38
+#define PIN_MOT_IN4    2
+
+#define MOTOR_PWM_FREQ   20000  // 20 kHz = hors du spectre audible
+#define MOTOR_PWM_BITS   8      // résolution PWM (0..255)
+#define MOTOR_SPEED_MIN  60     // en-dessous, les moteurs TT ne tournent pas
+
+// ---------------------------------------------------------------------------
+// 3) Capteur à ultrasons US-016 (mode écho type HC-SR04 : TRIG + ECHO)
+//    ⚠️ ECHO peut sortir en 5 V : prévoir un pont diviseur vers l'ESP32 (3,3 V).
+//    (US-016 a aussi un mode sortie analogique : voir sensors — non utilisé ici.)
+// ---------------------------------------------------------------------------
+#define PIN_US_TRIG    1
+#define PIN_US_ECHO   14
+#define OBSTACLE_STOP_CM   20   // seuil d'arrêt anti-collision (mode manuel)
+#define OBSTACLE_SLOW_CM   40   // seuil de ralentissement
+#define US_TIMEOUT_US   25000   // ~4 m max
+
+// ---------------------------------------------------------------------------
+// 4) IMU Grove 6 axes (LSM6DS3) sur I2C
+// ---------------------------------------------------------------------------
+#define PIN_I2C_SDA   21
+#define PIN_I2C_SCL   47
+#define IMU_I2C_ADDR  0x6A      // 0x6A ou 0x6B selon le module
+#define TILT_WARN_DEG   35      // inclinaison = risque de retournement
+
+// ---------------------------------------------------------------------------
+// 5) Surveillance batterie (pont diviseur -> ADC)
+//    Vbat = Vadc * (R1+R2)/R2.  Adapter DIVIDER à tes résistances.
+// ---------------------------------------------------------------------------
+#define PIN_BAT_ADC    3
+#define BAT_DIVIDER    2.0f     // ex. R1=R2 -> rapport 2.0
+#define BAT_LOW_V      6.6f     // seuil alerte (2x 18650 ~ 6,4 V déchargé)
+#define BAT_FULL_V     8.4f     // 2x 18650 pleins
+
+// ---------------------------------------------------------------------------
+// 6) Signalisation
+// ---------------------------------------------------------------------------
+#define PIN_LED_MODE      45    // allumée = mode automatique (⚠ strapping)
+#define PIN_LED_OBSTACLE  46    // allumée = obstacle proche (⚠ strapping)
+#define PIN_BUZZER        48    // bip obstacle / batterie faible (0 = désactivé)
+
+// ---------------------------------------------------------------------------
+// 7) Sécurité / failsafe
+// ---------------------------------------------------------------------------
+#define FAILSAFE_MS        500  // sans commande reçue -> arrêt moteurs
+#define TELEMETRY_MS       200  // période d'envoi de la télémétrie (ms)
+#define CAM_STREAM_PORT     81  // port HTTP du flux vidéo MJPEG
