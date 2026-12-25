@@ -39,7 +39,7 @@ avec deux modes de fonctionnement.</p>
 <li><b>Mode manuel</b> : croix directionnelle (avant, arrière, gauche, droite, rotation 360°), réglage de vitesse, arrêt anti-collision si obstacle trop proche.</li>
 <li><b>Mode automatique</b> : avance seul, détecte un obstacle, s'arrête, recule, tourne, repart.</li>
 <li><b>Vidéo en direct</b> depuis la caméra, dans l'interface.</li>
-<li><b>Interface web</b> : vidéo, boutons de direction, curseur de vitesse, bascule Auto/Manuel, arrêt d'urgence, distance, batterie, inclinaison, vitesse (tr/min encodeurs).</li>
+<li><b>Interface web</b> : vidéo, boutons de direction, curseur de vitesse, bascule Auto/Manuel, bascule régulation PID, arrêt d'urgence, distance, batterie, inclinaison, orientation (cap), vitesse (tr/min encodeurs).</li>
 <li><b>Signalisation</b> : LED mode actif, LED alerte obstacle, buzzer.</li>
 </ul>
 
@@ -50,7 +50,7 @@ avec deux modes de fonctionnement.</p>
 <tr><td>Châssis 4WD (4 moteurs TT + disques codeurs, 4 roues)</td><td>Base mobile</td></tr>
 <tr><td>Module L298N (double pont en H)</td><td>Commande des 4 moteurs (2 côtés)</td></tr>
 <tr><td>Capteur à ultrasons US-016</td><td>Distance / évitement d'obstacles</td></tr>
-<tr><td>IMU Grove 6 axes (LSM6DS3)</td><td>Inclinaison, détection de retournement</td></tr>
+<tr><td>IMU Grove 6 axes (LSM6DS3)</td><td>Inclinaison/retournement, orientation (cap), aide au cap, détection de blocage</td></tr>
 <tr><td>2× accu 18650 (~7,4 V) + porte-piles</td><td>Alimentation</td></tr>
 <tr><td>Modules encodeurs (opto/Hall), LED + résistances, buzzer, résistances pont diviseur</td><td>Vitesse, signalisation, mesure batterie</td></tr>
 </table>
@@ -97,7 +97,7 @@ avec deux modes de fonctionnement.</p>
 <tr><td><code>{"cmd":"reg","on":true|false}</code></td><td>Active/coupe la régulation PID</td></tr>
 </table>
 <h3>Rover → navigateur (télémétrie périodique)</h3>
-<p><code>{"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,"pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..","rpmL":tr/min,"rpmR":tr/min,"reg":bool}</code></p>
+<p><code>{"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,"pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..","rpmL":tr/min,"rpmR":tr/min,"reg":bool,"head":deg,"blk":bool}</code></p>
 
 <h2>7. Sécurité</h2>
 <ul>
@@ -105,6 +105,7 @@ avec deux modes de fonctionnement.</p>
 <li><b>Failsafe</b> : sans commande reçue depuis 500 ms, les moteurs s'arrêtent (perte WiFi).</li>
 <li><b>Anti-collision</b> : marche avant bloquée sous le seuil d'obstacle (mode manuel), ralentissement à l'approche.</li>
 <li><b>Inclinaison</b> : coupure des moteurs au-delà du seuil de retournement (IMU).</li>
+<li><b>Blocage</b> : roues immobiles alors que le rover est commandé → arrêt + buzzer (manuel), manœuvre de dégagement (auto).</li>
 <li><b>Batterie</b> : alerte (buzzer) sous 10 %.</li>
 </ul>
 

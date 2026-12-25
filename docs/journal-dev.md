@@ -102,6 +102,21 @@
 - Mode auto laissé en boucle ouverte pour l'instant (simple).
 - **Gains à calibrer** sur le rover réel (méthode dans `hardware/README.md` §8).
 
+## Étape 10 — Conformité cahier des charges : options IMU
+Relecture du cahier des charges (`/home/az3t0/Documents/robo`) ; trois points
+liés à l'IMU manquaient, ajoutés ici :
+- **Affichage de l'orientation** : `imu.h` lit le gyroscope (`gyroZ`), `main.cpp`
+  intègre un **cap relatif** (`heading`, °) remonté en télémétrie et affiché
+  dans l'interface (tuile « Orientation »).
+- **Détection de blocage** : via les encodeurs — commandé à rouler mais roues
+  immobiles (`BLOCKED_PPS`/`BLOCKED_MS`) → drapeau `blocked`, arrêt + buzzer en
+  manuel, manœuvre de dégagement (recule + tourne) en auto.
+- **Aide au contrôle de direction** : en ligne droite, le lacet (`gyroZ`) biaise
+  le PWM entre les deux côtés pour contrer la dérive (`HEADING_KP`,
+  `HEADING_MAX_CORR`), actif si `USE_IMU=1`.
+- Doc de suivi : `docs/conformite-cahier-des-charges.md` (tableau exigence →
+  statut → emplacement).
+
 ## Reste à faire (prochaines étapes)
 - [ ] Confirmer/ajuster le brochage périphérique sur la carte réelle.
 - [ ] Niveaux logiques US-016 ECHO (pont diviseur si 5 V) et alimentation

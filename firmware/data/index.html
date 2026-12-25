@@ -48,6 +48,7 @@
     <div><span>Distance</span><b id="t_dist">–</b></div>
     <div><span>Batterie</span><b id="t_bat">–</b></div>
     <div><span>Inclin.</span><b id="t_tilt">–</b></div>
+    <div><span>Orientation</span><b id="t_head">–</b></div>
     <div><span>Vitesse</span><b id="t_spd">–</b></div>
   </div>
 
@@ -149,8 +150,10 @@ function telemetry(d){
   document.getElementById('t_spd').textContent  = d.dir+" · "+(d.rpmL??0)+"/"+(d.rpmR??0)+" tr/min";
   const tilt=document.getElementById('t_tilt');
   tilt.textContent = d.tilt? "⚠ "+d.roll+"°" : (d.pitch+"/"+d.roll+"°");
+  if('head' in d) document.getElementById('t_head').textContent = d.head+"°";
   const m=document.getElementById('mode');
   m.textContent = d.mode==="A"?"AUTO":"MANUEL";
+  if(d.blk){ m.textContent="BLOQUÉ"; }
   m.className = "badge "+(d.estop?"bad":(d.mode==="A"?"warn":"ok"));
   if(d.estop){ m.textContent="ARRÊT"; }
   if('reg' in d) document.querySelectorAll('#regToggle button')

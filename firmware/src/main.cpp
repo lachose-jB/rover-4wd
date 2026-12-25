@@ -18,7 +18,7 @@
 //  rover -> navigateur (télémétrie périodique) :
 //     {"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,
 //      "pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..",
-//      "rpmL":tr/min,"rpmR":tr/min,"reg":bool}
+//      "rpmL":tr/min,"rpmR":tr/min,"reg":bool,"head":deg,"blk":bool}
 // =============================================================================
 #include <Arduino.h>
 #include <WiFi.h>
@@ -56,6 +56,10 @@ struct State {
   int     batPct     = 0;
   float   vbat       = 0;
   ImuData imuData;
+  float    heading   = 0;   // cap relatif (°) intégré depuis le gyro
+  bool     blocked   = false;
+  uint32_t stallSince = 0;  // depuis quand les roues sont immobiles (commandé)
+  uint32_t blockHoldMs = 0; // arrêt forcé après blocage (manuel)
   uint32_t lastCmdMs = 0;   // dernière commande de pilotage reçue (failsafe)
 } st;
 
@@ -187,13 +191,23 @@ static void applyManual(float dt) {
   if (st.dir == 'F' && st.distCm > 0 && st.distCm < OBSTACLE_SLOW_CM)
     sp = min<uint8_t>(sp, MOTOR_SPEED_MIN + 30);      // ralentit à l'approche
 
-  if (pid.enabled()) {                                // boucle fermée (encodeurs)
-    uint8_t pl, pr;
+  uint8_t pl, pr;
+  if (pid.enabled())                                  // boucle fermée (encodeurs)
     pid.compute(sp, encoders.ppsLeft(), encoders.ppsRight(), dt, pl, pr);
-    motors.driveSides(st.dir, pl, pr);
-  } else {                                            // boucle ouverte (PWM direct)
-    motors.drive(st.dir, sp);
+  else                                                // boucle ouverte (PWM direct)
+    { pl = sp; pr = sp; }
+
+  // Aide au contrôle de direction (IMU) : en ligne droite, le lacet (gyroZ)
+  // biaise le PWM entre les deux côtés pour contrer la dérive.
+#if USE_IMU && HEADING_ASSIST
+  if ((st.dir == 'F' || st.dir == 'B') && st.imuData.present) {
+    int corr = (int)constrain(HEADING_KP * st.imuData.gyroZ,
+                              -(float)HEADING_MAX_CORR, (float)HEADING_MAX_CORR);
+    pl = (uint8_t)constrain((int)pl - corr, MOTOR_SPEED_MIN, 255);
+    pr = (uint8_t)constrain((int)pr + corr, MOTOR_SPEED_MIN, 255);
   }
+#endif
+  motors.driveSides(st.dir, pl, pr);
 }
 
 // Évitement autonome : avance, et devant un obstacle -> stop, recule, tourne.
@@ -202,7 +216,8 @@ static void applyAuto() {
   static char     phase = 'F';
   uint32_t now = millis();
 
-  if (st.distCm > 0 && st.distCm < OBSTACLE_STOP_CM && phase == 'F') {
+  bool obstacle = (st.distCm > 0 && st.distCm < OBSTACLE_STOP_CM) || st.blocked;
+  if (obstacle && phase == 'F') {
     phase = 'B'; phaseUntil = now + 400;              // recule 0,4 s
   }
   if (now > phaseUntil) {
@@ -230,7 +245,9 @@ static void broadcastTelemetry() {
   doc["rpmL"]  = encoders.rpmLeft();
   doc["rpmR"]  = encoders.rpmRight();
   doc["reg"]   = pid.enabled();
-  char buf[256]; size_t n = serializeJson(doc, buf);
+  doc["head"]  = (int)st.heading;     // orientation (cap relatif, °)
+  doc["blk"]   = st.blocked;          // rover bloqué
+  char buf[320]; size_t n = serializeJson(doc, buf);
   ws.textAll(buf, n);
 }
 
@@ -296,12 +313,36 @@ void loop() {
     encoders.update();
     bool liaisonPerdue = (now - st.lastCmdMs > FAILSAFE_MS);
 
+    // Orientation : cap relatif intégré depuis le gyro (lacet)
+    if (st.imuData.present) {
+      st.heading += st.imuData.gyroZ * dt;
+      if (st.heading < 0) st.heading += 360.0f;
+      else if (st.heading >= 360) st.heading -= 360.0f;
+    }
+
+    // Détection de blocage : commandé à rouler mais roues immobiles.
+    float vit = max(encoders.ppsLeft(), encoders.ppsRight());
+    bool commandeBouger = !st.estop && st.dir != 'S' && st.speed > 0;
+    if (commandeBouger && vit < BLOCKED_PPS) {
+      if (st.stallSince == 0) st.stallSince = now;
+    } else {
+      st.stallSince = 0;
+    }
+    if (st.stallSince && now - st.stallSince > BLOCKED_MS) {
+      if (!st.blocked) st.blockHoldMs = now + BLOCKED_HOLD_MS;  // arrêt forcé
+      st.blocked = true;
+    } else if (now > st.blockHoldMs) {
+      st.blocked = false;
+    }
+
     if (st.estop) {
       motors.stop(); pid.reset();
     } else if (st.imuData.present && st.imuData.tiltWarn) {
       motors.stop(); pid.reset();                    // sécurité retournement
     } else if (st.autoMode) {
-      applyAuto();                                   // boucle ouverte
+      applyAuto();                                   // bloqué -> évitement
+    } else if (st.blocked) {
+      motors.stop(); pid.reset();                    // bloqué en manuel : arrêt
     } else if (liaisonPerdue) {
       motors.stop(); st.dir = 'S'; pid.reset();
     } else {
@@ -312,12 +353,12 @@ void loop() {
   // 3) Signalisation
   digitalWrite(PIN_LED_MODE, st.autoMode ? HIGH : LOW);
   bool obstacle = (st.distCm > 0 && st.distCm < OBSTACLE_STOP_CM);
-  digitalWrite(PIN_LED_OBSTACLE, obstacle ? HIGH : LOW);
+  digitalWrite(PIN_LED_OBSTACLE, (obstacle || st.blocked) ? HIGH : LOW);
 #if PIN_BUZZER
-  digitalWrite(PIN_BUZZER, (obstacle || st.batPct < 10) ? HIGH : LOW);
+  digitalWrite(PIN_BUZZER, (obstacle || st.blocked || st.batPct < 10) ? HIGH : LOW);
 #endif
 
-  // 5) Télémétrie + ménage WebSocket
+  // 4) Télémétrie + ménage WebSocket
   if (now - tTelem > TELEMETRY_MS) { tTelem = now; broadcastTelemetry(); }
   ws.cleanupClients();
 }

@@ -10,6 +10,7 @@
 
 struct ImuData {
   float pitch = 0, roll = 0, heading = 0; // degrés
+  float gyroZ = 0;                        // vitesse de lacet (°/s) pour l'aide au cap
   bool  tiltWarn = false;                 // inclinaison dangereuse
   bool  present  = false;
 };
@@ -35,7 +36,9 @@ public:
     d.pitch = atan2f(ax, sqrtf(ay*ay + az*az)) * 57.2958f;
     d.roll  = atan2f(ay, sqrtf(ax*ax + az*az)) * 57.2958f;
     d.tiltWarn = (fabsf(d.pitch) > TILT_WARN_DEG) || (fabsf(d.roll) > TILT_WARN_DEG);
-    // heading : nécessiterait un magnétomètre (le 6 axes n'en a pas) -> 0.
+    d.gyroZ = _dev->readFloatGyroZ();   // °/s (lacet) : aide au cap + cap relatif
+    // heading absolu : nécessiterait un magnétomètre (absent du 6 axes) ; on
+    // intègre gyroZ côté main pour un cap RELATIF.
     return d;
   }
 private:

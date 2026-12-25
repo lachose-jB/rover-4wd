@@ -57,6 +57,11 @@
 #define PIN_I2C_SCL   47
 #define IMU_I2C_ADDR  0x6A      // 0x6A ou 0x6B selon le module
 #define TILT_WARN_DEG   35      // inclinaison = risque de retournement
+// Aide au contrôle de direction : en ligne droite, le gyro (lacet) corrige la
+// dérive en biaisant le PWM entre les deux côtés. Actif seulement si USE_IMU=1.
+#define HEADING_ASSIST    1     // 0 = désactivé
+#define HEADING_KP      0.8f    // PWM de correction par °/s (régler/signer au test)
+#define HEADING_MAX_CORR  60    // bornage de la correction (PWM)
 
 // ---------------------------------------------------------------------------
 // 5) Surveillance batterie (pont diviseur -> ADC)
@@ -109,3 +114,11 @@
 #define REG_KD               0.00f  // gain dérivé (0 par défaut : encodeur bruité)
 #define REG_FF               0.70f  // anticipation (0..1) : PWM de base ~ consigne
 #define REG_I_CLAMP          200.0f // bornage de l'intégrale (anti-windup)
+
+// ---------------------------------------------------------------------------
+// 10) Détection de blocage (via les encodeurs)
+//     Commandé à rouler mais roues quasi immobiles -> rover bloqué.
+// ---------------------------------------------------------------------------
+#define BLOCKED_PPS    6.0f    // en dessous = roues considérées immobiles
+#define BLOCKED_MS     700     // durée d'immobilité (commandé) avant alerte
+#define BLOCKED_HOLD_MS 1500   // temps d'arrêt après détection (manuel)

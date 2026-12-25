@@ -54,6 +54,16 @@ Pont diviseur ECHO (5 V → 3,3 V) : ex. **R=1 kΩ** en série + **R=2 kΩ** ver
 
 Adresse I2C `0x6A` (ou `0x6B`). Activer dans le firmware avec `USE_IMU=1`.
 
+L'IMU sert à trois fonctions (cahier des charges) :
+- **inclinaison dangereuse** (risque de retournement) → arrêt des moteurs ;
+- **orientation** : cap relatif intégré depuis le gyro (lacet), affiché dans
+  l'interface (pas de magnétomètre → cap relatif, non absolu) ;
+- **aide au contrôle de direction** : en ligne droite, le lacet corrige la
+  dérive en biaisant le PWM entre les deux côtés (`HEADING_KP` à signer au test).
+
+La **détection de blocage** se fait via les encodeurs (roues immobiles alors que
+le rover est commandé à rouler) : arrêt + buzzer en manuel, dégagement en auto.
+
 ## 5. Mesure de la batterie (pont diviseur → ADC)
 ```
 VBAT ──[ R1 ]──┬──[ R2 ]── GND
