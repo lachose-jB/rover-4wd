@@ -87,11 +87,26 @@
   (présentation, fonctionnalités, matériel, architecture, brochage, protocole,
   sécurité, build/flash), généré depuis `docs/dossier-technique.html`.
 
+## Étape 9 — Régulation de vitesse PID (boucle fermée)
+- `src/speed_control.h` : classe `SpeedControl`, une boucle **PI + anticipation**
+  par côté (anti-windup sur l'intégrale), consigne en impulsions/s déduite du
+  curseur ; les deux côtés visant la même consigne → le rover roule droit.
+- `config.h` : section 9 (gains `REG_KP/KI/KD/FF`, `REG_TARGET_MAX_PPS`,
+  `REG_PERIOD_MS`, `REG_ENABLED_DEFAULT`, anti-windup `REG_I_CLAMP`).
+- `motors.h` : ajout de `driveSides(dir, pwmL, pwmR)` (PWM distinct par côté).
+- `main.cpp` : boucle de contrôle cadencée à `REG_PERIOD_MS` (calcule `dt`, met
+  à jour les encodeurs, décide des moteurs) ; `applyManual(dt)` utilise le PID si
+  activé, sinon PWM direct ; commande WebSocket `{"cmd":"reg","on":…}` ; champ
+  télémétrie `reg`.
+- Interface : bascule **PWM direct / Régulé (PID)**, synchronisée sur l'état réel.
+- Mode auto laissé en boucle ouverte pour l'instant (simple).
+- **Gains à calibrer** sur le rover réel (méthode dans `hardware/README.md` §8).
+
 ## Reste à faire (prochaines étapes)
 - [ ] Confirmer/ajuster le brochage périphérique sur la carte réelle.
 - [ ] Niveaux logiques US-016 ECHO (pont diviseur si 5 V) et alimentation
       moteurs séparée de la logique.
 - [ ] Activer et tester l'IMU (`USE_IMU=1`).
-- [ ] Calibrer `BAT_DIVIDER`, `BAT_LOW_V`, `BAT_FULL_V` et `ENC_PULSES_PER_REV`.
-- [ ] Régulation de vitesse en boucle fermée (PID) à partir des encodeurs.
+- [ ] Calibrer `BAT_DIVIDER`, `BAT_LOW_V`, `BAT_FULL_V`, `ENC_PULSES_PER_REV`.
+- [ ] Mesurer `REG_TARGET_MAX_PPS` et régler les gains PID en roulant.
 - [ ] Premier essai : `pio run -t upload` puis `pio run -t uploadfs`.

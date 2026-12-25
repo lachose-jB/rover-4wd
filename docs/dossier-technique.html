@@ -65,6 +65,7 @@ avec deux modes de fonctionnement.</p>
 <tr><td><code>src/sensors.h</code></td><td>US-016 (médiane) + mesure batterie</td></tr>
 <tr><td><code>src/imu.h</code></td><td>IMU LSM6DS3 (option <code>USE_IMU</code>)</td></tr>
 <tr><td><code>src/encoders.h</code></td><td>Encodeurs par interruption (vitesse tr/min)</td></tr>
+<tr><td><code>src/speed_control.h</code></td><td>Régulation de vitesse PID (boucle fermée)</td></tr>
 <tr><td><code>src/main.cpp</code></td><td>Orchestration : caméra, WiFi, web/WebSocket, états, sécurité</td></tr>
 <tr><td><code>data/index.html</code></td><td>Interface web (servie depuis LittleFS)</td></tr>
 </table>
@@ -93,9 +94,10 @@ avec deux modes de fonctionnement.</p>
 <tr><td><code>{"cmd":"drive","dir":"F|B|L|R|S","speed":0..255}</code></td><td>Pilotage</td></tr>
 <tr><td><code>{"cmd":"mode","auto":true|false}</code></td><td>Bascule manuel/auto</td></tr>
 <tr><td><code>{"cmd":"estop"}</code> / <code>{"cmd":"clear"}</code></td><td>Arrêt d'urgence / déverrouillage</td></tr>
+<tr><td><code>{"cmd":"reg","on":true|false}</code></td><td>Active/coupe la régulation PID</td></tr>
 </table>
 <h3>Rover → navigateur (télémétrie périodique)</h3>
-<p><code>{"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,"pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..","rpmL":tr/min,"rpmR":tr/min}</code></p>
+<p><code>{"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,"pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..","rpmL":tr/min,"rpmR":tr/min,"reg":bool}</code></p>
 
 <h2>7. Sécurité</h2>
 <ul>
@@ -122,7 +124,7 @@ ouvrir <code>http://&lt;ip&gt;/</code>.</p>
 <ul>
 <li>Vérifier le brochage et calibrer (<code>BAT_DIVIDER</code>, <code>ENC_PULSES_PER_REV</code>).</li>
 <li>Activer et tester l'IMU (<code>USE_IMU=1</code>).</li>
-<li>Régulation de vitesse en boucle fermée (PID) à partir des encodeurs.</li>
+<li>Calibrer les gains PID et <code>REG_TARGET_MAX_PPS</code> en roulant (la régulation est implémentée, bascule « Régulé (PID) » dans l'interface).</li>
 <li>Schéma EDA (Fritzing/KiCad) et premiers essais terrain.</li>
 </ul>
 

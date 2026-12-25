@@ -93,3 +93,19 @@
 #define FAILSAFE_MS        500  // sans commande reçue -> arrêt moteurs
 #define TELEMETRY_MS       200  // période d'envoi de la télémétrie (ms)
 #define CAM_STREAM_PORT     81  // port HTTP du flux vidéo MJPEG
+
+// ---------------------------------------------------------------------------
+// 9) Régulation de vitesse (PID) sur les encodeurs
+//    Chaque côté asservit son PWM pour atteindre une consigne de vitesse
+//    (impulsions/s), déduite du curseur de vitesse. But : rouler droit et
+//    tenir la vitesse malgré les écarts moteurs / le terrain.
+//    ⚠ Gains à CALIBRER sur le rover réel (voir hardware/README.md).
+// ---------------------------------------------------------------------------
+#define REG_ENABLED_DEFAULT  0     // 1 = PID actif au démarrage
+#define REG_PERIOD_MS        50    // période de la boucle de régulation
+#define REG_TARGET_MAX_PPS   400.0f // impulsions/s à vitesse max (à mesurer)
+#define REG_KP               0.25f  // gain proportionnel
+#define REG_KI               0.60f  // gain intégral (1/s)
+#define REG_KD               0.00f  // gain dérivé (0 par défaut : encodeur bruité)
+#define REG_FF               0.70f  // anticipation (0..1) : PWM de base ~ consigne
+#define REG_I_CLAMP          200.0f // bornage de l'intégrale (anti-windup)

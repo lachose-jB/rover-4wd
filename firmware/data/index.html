@@ -68,6 +68,10 @@
         <button data-auto="0" class="on">Manuel</button>
         <button data-auto="1">Auto</button>
       </div>
+      <div class="toggle" id="regToggle">
+        <button data-reg="0" class="on">PWM direct</button>
+        <button data-reg="1">Régulé (PID)</button>
+      </div>
       <div class="row">
         <button class="estop" id="estop">ARRÊT D'URGENCE</button>
       </div>
@@ -120,6 +124,15 @@ document.querySelectorAll('#modeToggle button').forEach(b=>{
   };
 });
 
+// --- Régulation de vitesse (PID) on/off ------------------------------------
+document.querySelectorAll('#regToggle button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('#regToggle button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    send({cmd:"reg",on:b.dataset.reg==="1"});
+  };
+});
+
 // --- Arrêt d'urgence (bascule) --------------------------------------------
 const es=document.getElementById('estop');
 es.onclick=()=>{
@@ -140,6 +153,8 @@ function telemetry(d){
   m.textContent = d.mode==="A"?"AUTO":"MANUEL";
   m.className = "badge "+(d.estop?"bad":(d.mode==="A"?"warn":"ok"));
   if(d.estop){ m.textContent="ARRÊT"; }
+  if('reg' in d) document.querySelectorAll('#regToggle button')
+    .forEach(x=>x.classList.toggle('on',(x.dataset.reg==="1")===d.reg));
 }
 </script>
 </body>

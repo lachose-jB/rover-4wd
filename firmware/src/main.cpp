@@ -14,10 +14,11 @@
 //     {"cmd":"mode","auto":true|false}
 //     {"cmd":"estop"}            arrêt d'urgence (verrouille les moteurs)
 //     {"cmd":"clear"}            lève l'arrêt d'urgence
+//     {"cmd":"reg","on":bool}    active/coupe la régulation de vitesse (PID)
 //  rover -> navigateur (télémétrie périodique) :
 //     {"dist":cm,"bat":%,"vbat":V,"mode":"M|A","estop":bool,
 //      "pitch":deg,"roll":deg,"tilt":bool,"speed":0..255,"dir":"F..",
-//      "rpmL":tr/min,"rpmR":tr/min}
+//      "rpmL":tr/min,"rpmR":tr/min,"reg":bool}
 // =============================================================================
 #include <Arduino.h>
 #include <WiFi.h>
@@ -33,6 +34,7 @@
 #include "sensors.h"
 #include "imu.h"
 #include "encoders.h"
+#include "speed_control.h"
 
 // ----------------------------------------------------------------------------
 // État global
@@ -40,6 +42,7 @@
 Motors          motors;
 Imu             imu;
 Encoders        encoders;
+SpeedControl    pid;
 AsyncWebServer  server(80);
 AsyncWebSocket  ws("/ws");
 httpd_handle_t  streamHttpd = nullptr;
@@ -156,6 +159,8 @@ static void onWsMessage(void* arg, uint8_t* data, size_t len) {
     st.estop = true; motors.stop(); st.dir = 'S';
   } else if (!strcmp(cmd, "clear")) {
     st.estop = false; st.lastCmdMs = millis();
+  } else if (!strcmp(cmd, "reg")) {
+    pid.setEnabled(doc["on"] | false);                // active/coupe le PID
   }
 }
 
@@ -171,15 +176,24 @@ static void onWsEvent(AsyncWebSocket* s, AsyncWebSocketClient* c,
 // ----------------------------------------------------------------------------
 // Logique de pilotage
 // ----------------------------------------------------------------------------
-static void applyManual() {
+static void applyManual(float dt) {
   // Anti-collision : interdit d'avancer si obstacle trop proche.
   if (st.dir == 'F' && st.distCm > 0 && st.distCm < OBSTACLE_STOP_CM) {
-    motors.stop(); return;
+    motors.stop(); pid.reset(); return;
   }
+  if (st.dir == 'S') { motors.stop(); pid.reset(); return; }
+
   uint8_t sp = st.speed;
   if (st.dir == 'F' && st.distCm > 0 && st.distCm < OBSTACLE_SLOW_CM)
     sp = min<uint8_t>(sp, MOTOR_SPEED_MIN + 30);      // ralentit à l'approche
-  motors.drive(st.dir, sp);
+
+  if (pid.enabled()) {                                // boucle fermée (encodeurs)
+    uint8_t pl, pr;
+    pid.compute(sp, encoders.ppsLeft(), encoders.ppsRight(), dt, pl, pr);
+    motors.driveSides(st.dir, pl, pr);
+  } else {                                            // boucle ouverte (PWM direct)
+    motors.drive(st.dir, sp);
+  }
 }
 
 // Évitement autonome : avance, et devant un obstacle -> stop, recule, tourne.
@@ -215,6 +229,7 @@ static void broadcastTelemetry() {
   doc["dir"]   = String(motors.lastDir());
   doc["rpmL"]  = encoders.rpmLeft();
   doc["rpmR"]  = encoders.rpmRight();
+  doc["reg"]   = pid.enabled();
   char buf[256]; size_t n = serializeJson(doc, buf);
   ws.textAll(buf, n);
 }
@@ -236,6 +251,7 @@ void setup() {
   motors.begin();
   Sensors::begin();
   encoders.begin();
+  pid.begin();
   st.imuData.present = imu.begin();
   Serial.printf("[imu] %s\n", st.imuData.present ? "présent" : "absent/désactivé");
 
@@ -261,36 +277,39 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t tSense = 0, tTelem = 0;
+  static uint32_t tSense = 0, tTelem = 0, tCtrl = 0;
   uint32_t now = millis();
 
-  // 1) Capteurs (toutes les ~100 ms)
+  // 1) Capteurs lents (~100 ms) : distance, batterie, inclinaison
   if (now - tSense > 100) {
     tSense = now;
     st.distCm  = Sensors::distanceFiltered();
     st.vbat    = Sensors::batteryVolts();
     st.batPct  = Sensors::batteryPercent();
     st.imuData = imu.read();
+  }
+
+  // 2) Boucle de contrôle (REG_PERIOD_MS) : encodeurs + PID + décision moteurs
+  if (now - tCtrl >= REG_PERIOD_MS) {
+    float dt = (now - tCtrl) / 1000.0f;
+    tCtrl = now;
     encoders.update();
+    bool liaisonPerdue = (now - st.lastCmdMs > FAILSAFE_MS);
+
+    if (st.estop) {
+      motors.stop(); pid.reset();
+    } else if (st.imuData.present && st.imuData.tiltWarn) {
+      motors.stop(); pid.reset();                    // sécurité retournement
+    } else if (st.autoMode) {
+      applyAuto();                                   // boucle ouverte
+    } else if (liaisonPerdue) {
+      motors.stop(); st.dir = 'S'; pid.reset();
+    } else {
+      applyManual(dt);                               // manuel (PID si activé)
+    }
   }
 
-  // 2) Failsafe : perte de liaison -> arrêt (hors mode auto)
-  bool liaisonPerdue = (now - st.lastCmdMs > FAILSAFE_MS);
-
-  // 3) Décision moteurs
-  if (st.estop) {
-    motors.stop();
-  } else if (st.imuData.present && st.imuData.tiltWarn) {
-    motors.stop();                                   // sécurité retournement
-  } else if (st.autoMode) {
-    applyAuto();
-  } else if (liaisonPerdue) {
-    motors.stop(); st.dir = 'S';
-  } else {
-    applyManual();
-  }
-
-  // 4) Signalisation
+  // 3) Signalisation
   digitalWrite(PIN_LED_MODE, st.autoMode ? HIGH : LOW);
   bool obstacle = (st.distCm > 0 && st.distCm < OBSTACLE_STOP_CM);
   digitalWrite(PIN_LED_OBSTACLE, obstacle ? HIGH : LOW);

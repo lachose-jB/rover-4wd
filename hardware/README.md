@@ -101,10 +101,23 @@ est connu via la commande moteur).
 Les tr/min gauche/droite remontent dans la **télémétrie** (`rpmL`/`rpmR`) et
 s'affichent dans l'interface (tuile « Vitesse »).
 
-**Régulation de vitesse (PID) — prochaine étape** : comparer `rpmL`/`rpmR` à une
-consigne et corriger le PWM de chaque côté (roule droit, vitesse stable en côte).
-Ébauche à ajouter dans une classe `SpeedControl` côté firmware.
+## 8. Régulation de vitesse (PID) — implémentée
+Classe `SpeedControl` (`firmware/src/speed_control.h`) : une boucle **PI +
+anticipation** par côté asservit le PWM pour atteindre une consigne de vitesse
+(impulsions/s déduite du curseur). Les deux côtés visant la même consigne, le
+rover **roule droit** et tient sa vitesse (côtes, sol irrégulier).
+
+- Activation : bouton **PWM direct / Régulé (PID)** dans l'interface
+  (ou message WebSocket `{"cmd":"reg","on":true}`) ; défaut = `REG_ENABLED_DEFAULT`.
+- Boucle cadencée à `REG_PERIOD_MS` (50 ms) dans `loop()`.
+- **Gains à calibrer** dans `config.h` (`REG_KP`, `REG_KI`, `REG_KD`, `REG_FF`,
+  `REG_TARGET_MAX_PPS`). Méthode : mesurer d'abord `REG_TARGET_MAX_PPS` (pps à
+  vitesse max), régler `REG_FF` pour une vitesse à vide correcte, puis monter
+  `REG_KP`, puis `REG_KI` ; `REG_KD` seulement si oscillations.
+
+> Encodeur mono-voie = **vitesse** (sens connu via la commande). Pour de
+> l'odométrie/sens réel, il faudrait des encodeurs en quadrature (2 voies).
 
 ## À venir
 - Schéma de câblage détaillé par un outil EDA (Fritzing/KiCad) si besoin.
-- Régulation de vitesse en boucle fermée (PID) à partir des encodeurs.
+- Calibration terrain des gains PID et de `REG_TARGET_MAX_PPS`.

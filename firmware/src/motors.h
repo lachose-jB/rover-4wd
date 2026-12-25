@@ -34,6 +34,18 @@ public:
     _speed = speed; _dir = dir;
   }
 
+  // Comme drive(), mais avec un PWM distinct par côté (utilisé par le PID).
+  void driveSides(char dir, uint8_t pwmL, uint8_t pwmR) {
+    switch (dir) {
+      case 'F': side(true,  true,  pwmL); side(false, true,  pwmR); break;
+      case 'B': side(true,  false, pwmL); side(false, false, pwmR); break;
+      case 'L': side(true,  false, pwmL); side(false, true,  pwmR); break;
+      case 'R': side(true,  true,  pwmL); side(false, false, pwmR); break;
+      default : stop(); return;
+    }
+    _dir = dir; _speed = max(pwmL, pwmR);
+  }
+
   void stop() {
     digitalWrite(PIN_MOT_IN1, LOW); digitalWrite(PIN_MOT_IN2, LOW);
     digitalWrite(PIN_MOT_IN3, LOW); digitalWrite(PIN_MOT_IN4, LOW);
