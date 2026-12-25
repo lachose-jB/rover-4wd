@@ -63,7 +63,9 @@
 //    Vbat = Vadc * (R1+R2)/R2.  Adapter DIVIDER à tes résistances.
 // ---------------------------------------------------------------------------
 #define PIN_BAT_ADC    3
-#define BAT_DIVIDER    2.0f     // ex. R1=R2 -> rapport 2.0
+// Rapport = (R1+R2)/R2. À 8,4 V pleine charge, l'ADC (max 3,3 V) impose
+// un rapport >= 2,55. Conseillé : R1=20k, R2=10k -> 3.0 (8,4 V -> 2,8 V).
+#define BAT_DIVIDER    3.0f     // R1=20k, R2=10k
 #define BAT_LOW_V      6.6f     // seuil alerte (2x 18650 ~ 6,4 V déchargé)
 #define BAT_FULL_V     8.4f     // 2x 18650 pleins
 

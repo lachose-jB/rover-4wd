@@ -59,6 +59,16 @@
   d'arrêt d'urgence, bandeau de télémétrie (distance, batterie, inclinaison,
   vitesse). Reconnexion WebSocket automatique.
 
+## Étape 6 — Schéma de câblage (`hardware/`)
+- `hardware/cablage.svg` : schéma visuel (ESP32-S3 au centre, L298N, US-016,
+  IMU, pont diviseur batterie, LED/buzzer, batterie), fils colorés par type
+  (+V / GND / signal / PWM / I2C / ADC) + légende. S'affiche sur GitHub.
+- `hardware/README.md` : tables de câblage précises (par module), notes
+  d'alimentation (masse commune, alim moteurs séparée), pont diviseur ECHO
+  US-016 (5 V→3,3 V), et **calcul du pont diviseur batterie**.
+- **Correction** : `BAT_DIVIDER` passé de 2.0 à **3.0** (R1=20k/R2=10k) — avec
+  2.0 (R1=R2), l'ADC aurait vu 4,2 V à pleine charge, au-dessus des 3,3 V max.
+
 ## Reste à faire (prochaines étapes)
 - [ ] Confirmer/ajuster le brochage périphérique sur la carte réelle.
 - [ ] Niveaux logiques US-016 ECHO (pont diviseur si 5 V) et alimentation
